@@ -1,0 +1,36 @@
+---
+description: An agentic AI research assistant built on LangGraph. It answers with web search, your documents and MCP tools, grades its own retrieval with Corrective RAG, and remembers what each user tells it.
+---
+
+## Overview
+
+Nexus is a full-stack LLM application I built on my own. A tool-calling agent answers questions with web search, an exact calculator, your uploaded documents and any Model Context Protocol (MCP) server. Answers from documents go through Corrective RAG, so weak retrieval is caught and fixed before the model writes a word. It keeps each conversation's history, learns lasting facts about the user across chats, and traces every step in LangSmith.
+
+<Metrics>
+  <Metric value="2–4" label="LLM calls per retrieval, down from about 20" />
+  <Metric value="2" label="Memory tiers: per chat and per user" />
+  <Metric value="1" label="Variable to switch Gemini ↔ OpenAI" />
+</Metrics>
+
+## What I built
+
+- **Agent and tools.** A LangGraph agent with a tool loop: web search with a keyless fallback, a safe AST-based calculator, document search and MCP tools loaded from a JSON config. Replies stream token by token with live tool status and an expandable trace.
+- **Corrective RAG.** An LLM grader scores every retrieved passage and routes the query three ways: use the documents, rewrite the query and search the web, or combine both. The context is then filtered sentence by sentence, so the model answers from evidence only.
+- **Memory.** Short-term history is trimmed to a token budget and condensed into a rolling summary. Long-term facts the user shares are extracted, de-duplicated and used to personalise every future chat.
+- **Documents.** Upload PDF, TXT or Markdown to a chat, or build a shared knowledge base. FAISS indexes are cached on disk by content fingerprint, so re-uploading a file is instant.
+
+## Engineering decisions
+
+- **Batch the graders.** The textbook Corrective RAG loop calls the model once per passage and once per sentence. Nexus grades every passage in one structured-output call and filters every sentence in another, which made it usable on rate-limited free tiers.
+- **Learn in parallel.** Memory extraction runs on its own graph branch alongside the agent, so learning about the user adds no latency to the reply.
+- **Never split a tool call from its result.** When old messages are summarised away, the cut always lands on a user message, because providers reject a tool result without its call.
+- **Keep the graph synchronous.** MCP tools are async-only; they run on one long-lived background event loop behind sync wrappers, so the rest of the system stays simple.
+- **One storage layer.** Conversations, documents and memories all live in the LangGraph store, so moving from SQLite to PostgreSQL is a single environment variable.
+
+<Callout title="Stack">
+  Python, LangGraph, LangChain, FAISS, PostgreSQL, SQLite, MCP, OpenAI, Gemini, LangSmith and Streamlit.
+</Callout>
+
+## Results
+
+Nexus is live on Streamlit Community Cloud, with a five-page interface for chat, documents, memory and a retrieval inspector that shows each passage's score, the rewritten query and which sentences were kept.

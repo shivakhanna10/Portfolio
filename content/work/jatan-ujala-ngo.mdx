@@ -1,0 +1,42 @@
+---
+description: Freelance build for Jatan Ujala Seva Sanstha, an NGO in Shivpuri. A public website, an admin panel that edits every page, and a supporter dashboard, running on Cloudflare's free plan.
+---
+
+## Overview
+
+Jatan Ujala Seva Sanstha has worked with rural families in Shivpuri and across Madhya Pradesh since 1995: skills training for women and young people, financial literacy, and help selling what they make. They needed a website their own staff could keep current, without paying a developer for every change or a monthly hosting bill.
+
+I built it on my own as a freelance project, from the first conversation to deployment.
+
+<Metrics>
+  <Metric value="3" label="Apps in one: site, admin, dashboard" />
+  <Metric value="₹0" label="Monthly hosting on Cloudflare's free plan" />
+  <Metric value="100%" label="Of the site editable by the NGO" />
+</Metrics>
+
+## What I built
+
+- **Public website.** Home, about, programmes, events, gallery, stories, donate, contact and legal pages, with the NGO's real photographs and videos.
+- **Admin panel.** Staff edit every piece of the site: text, photos, programmes, events, stories, gallery, team, legal pages and donation details. They also manage messages, volunteers, donations and users, and export each to CSV.
+- **Supporter dashboard.** People register for events, follow their volunteer application, see their donations and manage their profile.
+- **One registry, every form.** Each content type is described once. The admin list, the create and edit form, validation and saving are all generated from that definition, so adding a field is a five-minute change.
+
+## Engineering decisions
+
+- **Free to run.** Next.js 16 runs on Cloudflare Workers through OpenNext, with D1 (SQLite) through Drizzle ORM for data and R2 for images. Photos are compressed to WebP in the browser before upload, so storage stays small.
+- **Security without a security team.** PBKDF2 password hashing tuned to the Workers CPU limit, HTTP-only session cookies, five failed sign-ins per 15 minutes, rich text sanitised on save and on display, image-only uploads with random names, and CSV exports that escape formula characters.
+- **Permissions checked everywhere.** Every Server Action and API route checks the session and role itself; layouts are never trusted for protection.
+- **Privacy.** Supporters can delete their own account, in line with India's DPDP Act 2023.
+- **Handover.** A plain-language admin guide and a deployment guide, so the NGO is never locked in to me.
+
+<Callout title="Stack">
+  Next.js 16 (App Router, Server Actions), React 19, TypeScript, Tailwind CSS 4, Cloudflare Workers, D1, R2, Drizzle ORM, Zod, TipTap, Lenis and Motion.
+</Callout>
+
+## Design
+
+Light, warm and trustworthy: deep green for growth, marigold for calls to action, Lexend headings and Source Sans 3 body text. The public site has a one-time hero entrance, counting impact numbers and a scroll-linked mission statement, and everything respects reduced-motion settings.
+
+## Results
+
+The site is live, the NGO's team updates it themselves, and their only running cost is the domain name.

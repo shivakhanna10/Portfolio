@@ -1,0 +1,28 @@
+---
+description: An anonymous messaging platform built with Next.js, NextAuth.js, MongoDB and OpenAI. Share a profile link and receive messages without ever seeing who sent them.
+---
+
+## Overview
+
+Mystery Message lets anyone share a unique profile link and receive messages from senders who stay hidden. To help senders get started, it suggests messages with OpenAI. I built it end to end: authentication, the API, the data model and the interface.
+
+<Metrics>
+  <Metric value="3" label="Layers: auth, API, dashboard" />
+  <Metric value="AI" label="OpenAI message suggestions" />
+  <Metric value="Live" label="Deployed on Vercel" />
+</Metrics>
+
+## What I built
+
+- **Authentication.** NextAuth.js with JWT sessions protects every REST API route, and new accounts verify their email through Resend.
+- **Validation.** Every input is checked with Zod schemas shared by the client and the server.
+- **AI suggestions.** OpenAI generates message ideas, with rate limiting in front so a burst of requests can't run up the bill.
+- **Dashboard.** A responsive dashboard where users read, delete and stop accepting messages.
+
+<Callout title="Stack">
+  Next.js, TypeScript, Node.js, MongoDB, NextAuth.js, OpenAI, Resend, Zod, Tailwind CSS and shadcn/ui.
+</Callout>
+
+## Results
+
+The platform is live: people sign up, verify their email, share their link and manage anonymous messages from one dashboard.

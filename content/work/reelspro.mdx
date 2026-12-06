@@ -1,0 +1,28 @@
+---
+description: A Reels-style short-video platform built with Next.js, NextAuth.js, MongoDB and ImageKit. Upload, manage and browse videos in a responsive feed.
+---
+
+## Overview
+
+ReelsPro is a short-video sharing platform: sign in, upload a video and it appears in a responsive, Reels-style feed. I built it with Next.js and TypeScript, using MongoDB for data and ImageKit for video storage and delivery.
+
+<Metrics>
+  <Metric value="CDN" label="Video delivery through ImageKit" />
+  <Metric value="JWT" label="Sessions on every protected route" />
+  <Metric value="Live" label="Deployed on Vercel" />
+</Metrics>
+
+## What I built
+
+- **Media pipeline.** Uploads go straight to ImageKit, which stores, optimises and serves each video through its CDN, so playback stays smooth on any device.
+- **Auth.** Sign-up, sign-in and every API route are protected with NextAuth.js.
+- **Data model.** Users and videos are modelled with MongoDB and Mongoose.
+- **Interface.** A responsive feed and upload flow built with Tailwind CSS and DaisyUI.
+
+<Callout title="Stack">
+  Next.js, React, TypeScript, Node.js, NextAuth.js, MongoDB, Mongoose, ImageKit and DaisyUI.
+</Callout>
+
+## Results
+
+ReelsPro is live: users create an account, upload videos and browse them in the feed.
