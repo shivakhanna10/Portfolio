@@ -1053,25 +1053,31 @@
     width: 100% !important;
     height: 100% !important;
   }
-  /* Static stand-in for the WebGL orb: shown before JS and when WebGL is skipped. */
-  .orb-fallback {
+  /* Static stand-in for the WebGL figure: shown before JS, while its textures
+     load, and when WebGL or motion is off. Placed where the 3D figure stands. */
+  .figure-fallback {
     position: absolute;
-    width: min(72vw, 640px);
-    aspect-ratio: 1;
-    right: max(-8vw, -80px);
     top: 50%;
-    translate: 0 -55%;
-    border-radius: 9999px;
-    background:
-      radial-gradient(circle at 32% 30%, color-mix(in oklab, var(--accent-2) 70%, white) 0%, transparent 22%),
-      radial-gradient(circle at 40% 40%, var(--accent) 0%, color-mix(in oklab, var(--accent) 40%, #120804) 45%, #050304 72%);
-    box-shadow:
-      inset -30px -40px 80px rgba(0, 0, 0, 0.7),
-      0 0 160px color-mix(in oklab, var(--accent) 35%, transparent);
-    opacity: 0.85;
+    left: 80%;
+    height: 80%;
+    width: auto;
+    max-width: none;
+    translate: -50% -40%;
+    pointer-events: none;
+    filter: drop-shadow(0 0 60px color-mix(in oklab, var(--accent) 22%, transparent));
     transition: opacity 1.2s var(--ease-out-expo);
   }
-  .hero-canvas.is-live + .orb-fallback {
+  @media (max-aspect-ratio: 23/20) {
+    .figure-fallback {
+      left: auto;
+      right: -4%;
+      top: 3%;
+      height: 50%;
+      translate: none;
+      opacity: 0.55;
+    }
+  }
+  .hero-canvas.is-live + .figure-fallback {
     opacity: 0;
   }
   .hero-vignette {
@@ -1491,5 +1497,15 @@
   .text-gradient,
   .marquee-track {
     animation: none !important;
+  }
+}
+
+/* Work showcase: the details panel eases in each time the front card changes. */
+.showcase-in {
+  animation: fade-up 0.6s var(--ease-out-expo) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .showcase-in {
+    animation: none;
   }
 }

@@ -35,7 +35,7 @@ function webglAvailable(): boolean {
 }
 
 /**
- * The 3D stage behind the hero. A CSS orb is server-rendered as the fallback;
+ * The 3D stage behind the hero. A static figure is server-rendered as the fallback;
  * Three.js loads after hydration (its own chunk) and cross-fades over it.
  * Skipped with reduced motion or without WebGL.
  */
@@ -55,9 +55,9 @@ export function HeroStage() {
     import("@/components/three/heroScene").then(({ createHeroScene }) => {
       if (cancelled) return;
       const mobile = window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
-      scene = createHeroScene(el, { mobile });
+      // the static figure stays until the 3D one has its textures
+      scene = createHeroScene(el, { mobile, onReady: () => !cancelled && setLive(true) });
       if (!scene) return;
-      setLive(true);
       stopStart = onHeroStart(() => scene?.enter());
       const section = el.closest("section");
       if (section) {
@@ -82,7 +82,8 @@ export function HeroStage() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
       <div ref={host} className={`hero-canvas ${live ? "is-live" : ""}`} />
-      <div className="orb-fallback max-md:!w-[72vw] max-md:!right-[-16vw] max-md:!top-[24%]" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- decorative, sized by CSS, swapped out for WebGL */}
+      <img src="/hero/figure.webp" alt="" width={720} height={1440} decoding="async" className="figure-fallback" />
       <div className="hero-vignette absolute inset-0" />
     </div>
   );
