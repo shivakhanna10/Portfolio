@@ -107,12 +107,12 @@ export function getPost(slug: string): (PostMeta & { toc: TocItem[] }) | null {
   return { ...meta, toc: extractToc(body) };
 }
 
-export function getCaseStudy(slug: string): { description?: string; readingTime: number } | null {
+export function getCaseStudy(slug: string): { description?: string; readingTime: number; toc: TocItem[] } | null {
   const source = readSource("work", slug);
   if (!source) return null;
   const result = workSchema.safeParse(source.data);
   if (!result.success) {
     throw new Error(`Invalid frontmatter in content/work/${slug}.mdx:\n${z.prettifyError(result.error)}`);
   }
-  return { ...result.data, readingTime: readingTime(source.body) };
+  return { ...result.data, readingTime: readingTime(source.body), toc: extractToc(source.body).filter((i) => i.depth === 2) };
 }

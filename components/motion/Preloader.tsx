@@ -14,14 +14,19 @@ function finish() {
   window.dispatchEvent(new Event("intro:done"));
 }
 
+// When each beat starts and how long it takes, in seconds
+const T = { draw: 0.1, drawFor: 0.75, flood: 0.7, floodFor: 0.65, open: 1.4, openFor: 0.85, fontWait: 1.2 };
+
 /**
- * First visit of a session: a counter runs to 100 while the name assembles,
- * then the panel lifts like a curtain and the hero takes over. Repeat visits
- * and reduced motion skip it (the boot script marks <html class="intro-seen">
- * before paint, so it never flashes). CSS hides it after 6s no matter what.
+ * First visit of a session: the ink splash. On a page of ink the name is traced in outline as if on a proof,
+ * a circle of light sweeps in and floods the letters solid, then the light opens from the centre into a hole
+ * onto the page. Any key or tap skips to the opening. Repeat visits and reduced motion skip it (the boot
+ * script marks <html class="intro-seen"> before paint, so it never flashes). CSS hides it after 6s regardless.
  */
 export function Preloader({ name, role, place }: { name: string; role: string; place: string }) {
   const root = useRef<HTMLDivElement>(null);
+  const [first = name, ...rest] = name.split(/\s+/).filter(Boolean);
+  const last = rest.join(" ");
 
   useEffect(() => {
     const el = root.current;
@@ -31,68 +36,101 @@ export function Preloader({ name, role, place }: { name: string; role: string; p
       return;
     }
 
-    const counter = el.querySelector<HTMLElement>("[data-count]");
-    const bar = el.querySelector<HTMLElement>("[data-bar]");
-    const chars = el.querySelectorAll<HTMLElement>("[data-pchar]");
-    const state = { n: 0 };
+    let tl: gsap.core.Timeline | undefined;
+    let cancelled = false;
+    const wipe = el.querySelector("[data-wipe]");
+    const flood = el.querySelector("[data-flood]");
+    const meta = el.querySelectorAll("[data-pmeta]");
 
-    const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ onComplete: finish });
-      tl.from(chars, { yPercent: 110, duration: 0.9, stagger: 0.035, ease: "expo.out" }, 0)
-        .from("[data-pmeta]", { opacity: 0, y: 10, duration: 0.6, stagger: 0.08 }, 0.2)
-        .to(
-          state,
-          {
-            n: 100,
-            duration: 1.5,
-            ease: "power2.inOut",
-            onUpdate: () => {
-              const v = Math.round(state.n);
-              if (counter) counter.textContent = String(v).padStart(3, "0");
-              if (bar) bar.style.transform = `scaleX(${state.n / 100})`;
-            },
-          },
-          0.1,
-        )
-        .to(chars, { yPercent: -110, duration: 0.6, stagger: 0.02, ease: "expo.in" }, ">-0.05")
-        .to("[data-pmeta]", { opacity: 0, duration: 0.3 }, "<")
-        .to(el, { clipPath: "inset(0 0 100% 0)", duration: 1, ease: "expo.inOut" }, ">-0.2")
-        // The hero starts entering while the curtain is still lifting.
-        .call(() => window.dispatchEvent(new Event("intro:lift")), [], "<0.35");
-    }, el);
+    const start = () => {
+      if (cancelled) return;
+      const radius = Math.hypot(window.innerWidth, window.innerHeight) / 2 + 24;
+      tl = gsap.timeline({ onComplete: finish });
+      tl.to(meta, { opacity: 1, duration: 0.8, stagger: 0.08 }, 0.1)
+        .to(wipe, { attr: { width: 1000 }, duration: T.drawFor, ease: "expo.out" }, T.draw)
+        .to(flood, { attr: { cx: 500, r: 760 }, duration: T.floodFor, ease: "power4.inOut" }, T.flood)
+        .addLabel("open", T.open)
+        .call(() => window.dispatchEvent(new Event("intro:lift")), [], "open")
+        .to(el, { "--hole": `${radius}px`, duration: T.openFor, ease: "power4.inOut" }, "open");
+    };
 
-    return () => ctx.revert();
+    // Trace the real letters: wait for the font, but never longer than fontWait.
+    Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, T.fontWait * 1000))]).then(start);
+
+    const skip = () => {
+      if (tl && tl.time() < T.open) tl.seek("open");
+    };
+    window.addEventListener("keydown", skip);
+    el.addEventListener("pointerdown", skip);
+
+    return () => {
+      cancelled = true;
+      tl?.kill();
+      window.removeEventListener("keydown", skip);
+      el.removeEventListener("pointerdown", skip);
+    };
   }, []);
 
-  const letters = name.split("");
+  const lines = (
+    <>
+      <text x={500} y={255} fontSize={300} letterSpacing="0.01em" style={{ fill: "var(--accent)" }}>
+        {first.toUpperCase()}
+      </text>
+      {last ? (
+        <text x={500} y={424} fontSize={196} letterSpacing="0.01em" style={{ fill: "var(--bg)" }}>
+          {last.toUpperCase()}
+        </text>
+      ) : null}
+    </>
+  );
 
   return (
     <div
       ref={root}
       aria-hidden="true"
-      className="preloader fixed inset-0 z-[95] flex-col justify-between bg-bg p-[var(--gutter)] text-text"
-      style={{ clipPath: "inset(0 0 0 0)" }}
+      className="preloader splash fixed inset-0 z-[95] flex-col bg-text p-[var(--gutter)]"
+      style={
+        {
+          "--hole": "0px",
+          maskImage: "radial-gradient(circle var(--hole) at 50% 50%, transparent calc(var(--hole) - 1px), #000 var(--hole))",
+          WebkitMaskImage: "radial-gradient(circle var(--hole) at 50% 50%, transparent calc(var(--hole) - 1px), #000 var(--hole))",
+        } as React.CSSProperties
+      }
     >
-      <div className="flex items-start justify-between text-mono-sm text-muted">
-        <span data-pmeta>Portfolio · {place}</span>
-        <span data-pmeta>{role}</span>
-      </div>
+      <p className="flex gap-[0.6em] text-[11px] font-medium uppercase tracking-[0.2em] text-bg/70">
+        <span data-pmeta style={{ opacity: 0 }}>
+          {role}
+        </span>
+        <span data-pmeta className="text-accent" style={{ opacity: 0 }}>
+          /
+        </span>
+        <span data-pmeta style={{ opacity: 0 }}>
+          {place}
+        </span>
+      </p>
 
-      <div className="flex items-end justify-between gap-8">
-        <p className="overflow-hidden font-sans text-[clamp(44px,9vw,132px)] font-semibold leading-[0.9] tracking-[-0.055em]">
-          {letters.map((c, i) => (
-            <span key={i} data-pchar className="inline-block whitespace-pre">
-              {c}
-            </span>
-          ))}
-        </p>
-        <p className="font-mono text-[clamp(40px,7vw,96px)] leading-none tabular-nums text-accent">
-          <span data-count>000</span>
-        </p>
-      </div>
-
-      <div className="absolute bottom-0 left-0 right-0 h-px bg-border">
-        <div data-bar className="h-full origin-left bg-accent" style={{ transform: "scaleX(0)" }} />
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <svg viewBox="0 23 1000 414" className="splash-name font-sans font-black" style={{ overflow: "visible" }}>
+          <defs>
+            <filter id="splash-outline">
+              <feMorphology in="SourceAlpha" operator="erode" radius="2" result="inside" />
+              <feComposite in="SourceGraphic" in2="inside" operator="out" />
+            </filter>
+            <clipPath id="splash-wipe">
+              <rect data-wipe x={0} y={0} width={0} height={440} />
+            </clipPath>
+            <clipPath id="splash-flood">
+              <circle data-flood cx={-260} cy={230} r={70} />
+            </clipPath>
+          </defs>
+          {/* the outlines come from each letter's silhouette, so overlaps inside a letter never show */}
+          <g clipPath="url(#splash-wipe)" filter="url(#splash-outline)" textAnchor="middle">
+            {lines}
+          </g>
+          <g clipPath="url(#splash-flood)" textAnchor="middle">
+            {lines}
+          </g>
+        </svg>
       </div>
     </div>
   );

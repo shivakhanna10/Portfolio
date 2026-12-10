@@ -2,6 +2,7 @@ import Link from "next/link";
 import { site } from "@/content/site";
 import { featuredProjects, projectYearRange } from "@/lib/site";
 import { assetExists } from "@/lib/assets";
+import { projectAccentVars } from "@/lib/color";
 import { WorkShowcase, type ShowcaseProject } from "@/components/work/WorkShowcase";
 
 export function Work({ index }: { index: string }) {
@@ -14,7 +15,9 @@ export function Work({ index }: { index: string }) {
     outcome: p.outcome,
     stack: p.stack,
     accent: p.accent,
+    accentVars: projectAccentVars(p.accent),
     cover: assetExists(p.cover) ? p.cover : null,
+    coverAlt: p.coverAlt ?? `${p.title}, home page`,
     liveUrl: p.liveUrl,
     repoUrl: p.repoUrl,
   }));
@@ -32,11 +35,10 @@ export function Work({ index }: { index: string }) {
         </div>
         <p className="reveal max-w-[36ch] text-muted lg:text-right" style={{ "--i": 1 } as React.CSSProperties}>
           Client builds, internship work and products of my own, {earliest}–{latest}. {live} of {projects.length} are live in production.
-          <span className="mt-2 block text-mono-sm">Drag, click a side card, or use the arrows.</span>
         </p>
       </div>
 
-      <div className="reveal mt-6" style={{ "--i": 2 } as React.CSSProperties}>
+      <div className="mt-12 lg:mt-16">
         <WorkShowcase projects={projects} />
       </div>
 

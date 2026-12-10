@@ -4,8 +4,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { REDUCED_MOTION } from "@/lib/motion";
 import { onScrollFrame } from "@/lib/useMediaQuery";
 
-/** Case-study cover: 16:9, scales 0.94 → 1 as it scrolls into view (scroll-linked). */
-export function CoverReveal({ children }: { children: ReactNode }) {
+/** Case-study cover: scales 0.94 → 1 as it scrolls into view (scroll-linked). */
+export function CoverReveal({ children, className = "relative" }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -21,7 +21,7 @@ export function CoverReveal({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div ref={ref} className="relative aspect-video overflow-hidden rounded-md bg-surface">
+    <div ref={ref} className={className}>
       {children}
     </div>
   );

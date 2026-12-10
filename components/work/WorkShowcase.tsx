@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { WarpCarousel, meshFromAccent, type WarpCard } from "./WarpCarousel";
+import { LazyMotion, domAnimation, m, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
+import { ProjectCover } from "@/components/ui/ProjectCover";
 
 export interface ShowcaseProject {
   slug: string;
@@ -13,170 +13,163 @@ export interface ShowcaseProject {
   summary: string;
   outcome: string;
   stack: string[];
-  accent: string;
+  accent: `#${string}`;
+  /** CSS variables from projectAccentVars, so each card wears its project's colour safely. */
+  accentVars: Record<string, string>;
   cover: string | null;
+  coverAlt: string;
   liveUrl?: string;
   repoUrl?: string;
 }
 
-const hostOf = (url?: string) => (url ? url.replace(/^https?:\/\//, "").replace(/\/$/, "") : "");
 const pad = (n: number) => String(n).padStart(2, "0");
+const hostOf = (url?: string) => (url ? url.replace(/^https?:\/\//, "").replace(/\/.*$/, "") : "");
 
-/** The optimised (WebP/AVIF, ~1080px) version of a public image, same origin so the canvas stays untainted. */
-const optimised = (src: string) => `/_next/image?url=${encodeURIComponent(src)}&w=1080&q=75`;
-
-/* The stage paints its own background, so it follows the page's --bg through theme switches. */
-const subscribeTheme = (cb: () => void) => {
-  const mo = new MutationObserver(cb);
-  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
-  return () => mo.disconnect();
-};
-const readBg = () => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#08080a";
-const readFont = () => getComputedStyle(document.body).fontFamily;
-const noopSubscribe = () => () => {};
-
+/**
+ * Selected work as a deck of large cards. On wide screens each card sticks under the
+ * header and the next one slides over it; the cards underneath ease back and dim.
+ */
 export function WorkShowcase({ projects }: { projects: ShowcaseProject[] }) {
-  const router = useRouter();
-  const stageRef = useRef<HTMLDivElement>(null);
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [near, setNear] = useState(false);
-  const bg = useSyncExternalStore(subscribeTheme, readBg, () => "#08080a");
-  const font = useSyncExternalStore(noopSubscribe, readFont, () => "");
-
-  // mount the WebGL stage (and fetch the screenshots) only when the section is close
-  useEffect(() => {
-    const el = stageRef.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setNear(true);
-          io.disconnect();
-        }
-      },
-      { rootMargin: "900px 0px" },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
-  const cards = useMemo<WarpCard[]>(
-    () =>
-      projects.map((p, i) => ({
-        title: `${p.title}\n${p.kind} · ${p.year}`,
-        value: "",
-        detail: "shot",
-        index: pad(i + 1),
-        image: p.cover ? optimised(p.cover) : undefined,
-        meta: p.stack.slice(0, 4).join(" · "),
-        footer: hostOf(p.liveUrl) || hostOf(p.repoUrl),
-        badge: p.liveUrl ? "Live" : undefined,
-        accent: p.accent,
-        glow: p.accent,
-        mesh: meshFromAccent(p.accent, i),
-      })),
-    [projects],
-  );
-
-  const p = projects[index];
-  const go = (d: number) => setIndex((i) => (i + d + projects.length) % projects.length);
+  const listRef = useRef<HTMLOListElement>(null);
+  const reduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: listRef, offset: ["start start", "end end"] });
 
   return (
-    <div onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-      <div className="relative overflow-hidden">
-        <div
-          ref={stageRef}
-          data-cursor="Drag"
-          className="relative left-1/2 h-[500px] w-[max(100%,620px)] -translate-x-1/2 sm:aspect-[18/11] sm:h-[min(74svh,640px)] sm:w-auto sm:max-w-full"
-          style={{ maskImage: "linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent)" }}
-        >
-          {near && font ? (
-            <WarpCarousel
-              cards={cards}
-              index={index}
-              onIndexChange={setIndex}
-              onActivate={(i) => router.push(`/work/${projects[i].slug}`)}
-              autoplay={!paused}
-              interval={4.8}
-              step={1}
-              background={bg}
-              font={font}
-              ariaLabel="Selected projects. Use the arrow keys to turn, Enter to open."
-              style={{ minHeight: 0, aspectRatio: "auto" }}
-            />
-          ) : null}
-        </div>
-      </div>
+    <LazyMotion features={domAnimation}>
+      <ol ref={listRef} className="work-deck container-site" aria-label="Selected projects">
+        {projects.map((p, i) => (
+          <WorkCard
+            key={p.slug}
+            project={p}
+            index={i}
+            total={projects.length}
+            progress={scrollYProgress}
+            still={!!reduceMotion}
+          />
+        ))}
+      </ol>
+    </LazyMotion>
+  );
+}
 
-      <div className="container-site mt-6 grid gap-8 lg:mt-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-        <div key={p.slug} className="showcase-in" aria-live="polite">
-          <p className="flex items-center gap-3 text-mono-sm text-muted">
-            <span className="tabular-nums">{pad(index + 1)}</span>
-            <span className="h-px w-6 bg-border-strong" aria-hidden="true" />
-            <span style={{ color: p.accent }}>{p.kind}</span>
-            <span aria-hidden="true">·</span>
-            <span>{p.year}</span>
+function WorkCard({
+  project: p,
+  index,
+  total,
+  progress,
+  still,
+}: {
+  project: ShowcaseProject;
+  index: number;
+  total: number;
+  progress: MotionValue<number>;
+  still: boolean;
+}) {
+  // Card i is fully in front at i/total; after that, each card stacked over it pushes it back a little.
+  const behind = total - 1 - index;
+  const start = index / total;
+  const scale = useTransform(progress, [start, 1], [1, still ? 1 : 1 - behind * 0.035]);
+  const shade = useTransform(progress, [start, 1], [0, still ? 0 : Math.min(0.5, behind * 0.14)]);
+  const href = `/work/${p.slug}`;
+  const extra = p.stack.length - 5;
+  const host = hostOf(p.liveUrl);
+
+  return (
+    <li className="work-deck-item" style={{ "--i": index } as React.CSSProperties}>
+      <m.article
+        className="work-card project-accent"
+        style={{ ...(p.accentVars as React.CSSProperties), scale }}
+        data-cursor="View"
+      >
+        <div aria-hidden="true" className="work-card-glow" />
+
+        <div className="work-card-body">
+          <div className="work-card-top flex items-center justify-between gap-4 text-mono-sm">
+            <span className="tabular-nums text-muted">
+              {pad(index + 1)} <span className="opacity-50">/ {pad(total)}</span>
+            </span>
+            {p.liveUrl ? (
+              <span className="work-live">
+                <span aria-hidden="true" className="work-live-dot" /> Live
+              </span>
+            ) : (
+              <span className="text-muted">Source</span>
+            )}
+          </div>
+
+          <p className="mt-8 flex items-center gap-3 text-mono-sm lg:mt-auto">
+            <span className="text-accent-text">{p.kind}</span>
+            <span aria-hidden="true" className="text-muted">
+              ·
+            </span>
+            <span className="text-muted">{p.year}</span>
           </p>
-          <h3 className="text-display-md mt-3">
-            <Link href={`/work/${p.slug}`} className="transition-colors hover:text-accent-text">
+
+          <h3 className="work-card-title mt-3">
+            {/* The title link stretches over the whole card; the buttons below sit above it. */}
+            <Link href={href} className="work-card-link">
               {p.title}
             </Link>
           </h3>
-          <p className="mt-3 max-w-[60ch] text-muted">
-            {p.summary} <span className="text-text">{p.outcome}.</span>
+
+          <p className="mt-4 max-w-[46ch] text-muted">{p.summary}</p>
+
+          <p className="work-result mt-6">
+            <span className="text-mono-sm block text-muted">Result</span>
+            <span className="mt-1 block text-text">{p.outcome}.</span>
           </p>
-          <ul className="mt-4 flex flex-wrap gap-2" aria-label="Stack">
-            {p.stack.slice(0, 6).map((tech) => (
+
+          <ul className="mt-6 flex flex-wrap gap-2" aria-label="Stack">
+            {p.stack.slice(0, 5).map((tech) => (
               <li key={tech} className="tag tag-sm">
                 {tech}
               </li>
             ))}
+            {extra > 0 ? <li className="tag tag-sm text-muted">+{extra}</li> : null}
           </ul>
-        </div>
 
-        <div className="flex flex-col gap-5 lg:items-end">
-          <div className="flex flex-wrap gap-3">
-            <Link href={`/work/${p.slug}`} className="btn btn-primary btn-fx">
-              Case study <span aria-hidden="true">→</span>
-            </Link>
+          <div className="work-card-actions mt-8 flex flex-wrap items-center gap-3">
+            <span className="btn btn-primary btn-fx pointer-events-none" aria-hidden="true">
+              Case study <span className="arrow">→</span>
+            </span>
             {p.liveUrl ? (
-              <a href={p.liveUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
-                Live <span aria-hidden="true">↗</span>
+              <a href={p.liveUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost" data-cursor="Open">
+                {host && host.length <= 20 ? host : "Live site"} <span aria-hidden="true">↗</span>
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
             ) : null}
             {p.repoUrl ? (
-              <a href={p.repoUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
+              <a href={p.repoUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost" data-cursor="Open">
                 GitHub <span aria-hidden="true">↗</span>
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
             ) : null}
           </div>
-          <div className="flex items-center gap-4">
-            <button type="button" onClick={() => go(-1)} className="grid size-11 place-items-center rounded-full border border-border-strong transition-colors hover:bg-text hover:text-bg" aria-label="Previous project">
-              ←
-            </button>
-            <ol className="flex items-center gap-2" aria-label="Projects">
-              {projects.map((q, i) => (
-                <li key={q.slug}>
-                  <button
-                    type="button"
-                    onClick={() => setIndex(i)}
-                    aria-label={`${q.title}${i === index ? " (showing)" : ""}`}
-                    aria-current={i === index ? "true" : undefined}
-                    className="block h-1.5 rounded-full transition-[width,background-color] duration-500"
-                    style={{ width: i === index ? 28 : 8, background: i === index ? q.accent : "var(--border-strong)" }}
-                  />
-                </li>
-              ))}
-            </ol>
-            <button type="button" onClick={() => go(1)} className="grid size-11 place-items-center rounded-full border border-border-strong transition-colors hover:bg-text hover:text-bg" aria-label="Next project">
-              →
-            </button>
+        </div>
+
+        <div className="work-card-media" aria-hidden="true">
+          <div className="work-shot">
+            <div className="work-shot-bar">
+              <span className="browser-dots">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="work-shot-url">{host || hostOf(p.repoUrl) || `${p.slug}.app`}</span>
+            </div>
+            <div className="relative aspect-[16/10] overflow-hidden bg-surface-2">
+              <ProjectCover
+                project={{ title: p.title, accent: p.accent, cover: p.cover ?? "" }}
+                hasCover={!!p.cover}
+                sizes="(min-width: 1280px) 720px, (min-width: 1024px) 56vw, 92vw"
+                size="lg"
+              />
+            </div>
           </div>
         </div>
-      </div>
-    </div>
+
+        <m.div aria-hidden="true" className="work-card-shade" style={{ opacity: shade }} />
+      </m.article>
+    </li>
   );
 }
